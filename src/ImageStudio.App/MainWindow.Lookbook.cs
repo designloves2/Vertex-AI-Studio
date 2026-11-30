@@ -31,8 +31,11 @@ public sealed partial class MainWindow
         public ShotAngle Angle;
         public string Action = "generate";   // generate | regen | edit
         public CancellationTokenSource Cts = new();
+        public FailureReport.Report? Failure;   // set when the shot failed: the card stays and shows why
+        public Func<Task>? Retry;
     }
     readonly List<Pending> _lbPending = new();
+    readonly Dictionary<string, FailureReport.Report> _lbCardErrors = new();   // regen/edit failures on existing cards
     readonly Dictionary<string, string> _lbEditPrompts = new();
     readonly Dictionary<string, long> _lbCardSeeds = new();
     readonly HashSet<string> _lbBusy = new();   // result ids being edited / regenerated
@@ -310,8 +313,11 @@ public sealed partial class MainWindow
     {
         try
         {
-            foreach (var old in Directory.GetFiles(Path.Combine(LbDir, "assets"), slot + ".*")) File.Delete(old);
-            var dest = Path.Combine(LbDir, "assets", slot + Path.GetExtension(source).ToLowerInvariant());
+            // A new file name each time: the image control caches by URI, so reusing "Face.jpg" kept showing the old picture.
+            foreach (var old in Directory.GetFiles(Path.Combine(LbDir, "assets"), slot + ".*")
+                         .Concat(Directory.GetFiles(Path.Combine(LbDir, "assets"), slot + "_*")))
+                try { File.Delete(old); } catch (IOException) { }
+            var dest = Path.Combine(LbDir, "assets", $"{slot}_{DateTime.Now:HHmmssfff}{Path.GetExtension(source).ToLowerInvariant()}");
             File.Copy(source, dest, true);
             _lb.Inputs[slot] = dest;
             SaveLookbookSoon();
@@ -345,7 +351,8 @@ public sealed partial class MainWindow
         var hl = LookbookCatalog.SlotHighlight(slot, _lb.Selected);
         var hlColor = hl switch { LookbookCatalog.Highlight.Front => Teal, LookbookCatalog.Highlight.Back => Pink, LookbookCatalog.Highlight.Both => Purple, _ => (Windows.UI.Color?)null };
         var grid = new Grid { Height = 118, CornerRadius = new CornerRadius(8), Background = ThemeBrush("CardBackgroundFillColorSecondaryBrush") };
-        if (has) grid.Children.Add(new Image { Source = LoadBitmap(path!, 240), Stretch = Stretch.UniformToFill });
+        // ImageBrush crops UniformToFill around the center; an Image element crops from the top-left.
+        if (has) grid.Children.Add(new Border { Background = new ImageBrush { ImageSource = LoadBitmap(path!, 240), Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Center } });
         else grid.Children.Add(new FontIcon { Glyph = "", FontSize = 18, Opacity = 0.4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         var label = new Border
         {
@@ -357,9 +364,14 @@ public sealed partial class MainWindow
         {
             var x = new Button
             {
-                Content = new FontIcon { Glyph = "", FontSize = 8 }, Width = 20, Height = 20, Padding = new Thickness(0), CornerRadius = new CornerRadius(10),
+                Content = new FontIcon { Glyph = "", FontSize = 9, Foreground = new SolidColorBrush(Colors.White) }, Width = 22, Height = 22, Padding = new Thickness(0), CornerRadius = new CornerRadius(11),
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(190, 0, 0, 0)), BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(120, 255, 255, 255)), BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4),
             };
+            // Dark disc + white glyph so the clear button stays visible on light photos.
+            x.Resources["ButtonBackgroundPointerOver"] = new SolidColorBrush(Windows.UI.Color.FromArgb(230, 0xE5, 0x48, 0x4D));
+            x.Resources["ButtonBackgroundPressed"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xC0, 0x30, 0x35));
+            x.Resources["ButtonForegroundPointerOver"] = new SolidColorBrush(Colors.White);
             x.Click += (_, _) => { _lb.Inputs.Remove(slot); SaveLookbookSoon(); RenderSlots(); };
             grid.Children.Add(x);
         }
@@ -623,6 +635,8 @@ public sealed partial class MainWindow
     async Task RunShotAsync(Pending p, Dictionary<InputSlot, string> allInputs, LookbookSettings snapshot, bool isMulti, long seed)
     {
         if (p.Cts.IsCancellationRequested) { _lbPending.Remove(p); RenderLookbookResults(); return; }
+        p.Failure = null;
+        p.Retry = () => RunShotAsync(p, allInputs, snapshot, false, seed);
         var filtered = LookbookCatalog.FilterInputs(allInputs, p.Angle);
         var result = new LookbookResult { Id = p.Id, Angle = p.Angle, Seed = seed, Snapshot = snapshot.Clone(), Inputs = filtered };
         try
@@ -633,37 +647,49 @@ public sealed partial class MainWindow
             SaveLookbookSoon();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { ReportShotFailure(p.Angle, ex, snapshot.Model, snapshot); }
+        catch (Exception ex) { p.Failure = ReportShotFailure(p.Angle, ex, snapshot.Model, snapshot); }
         finally
         {
-            _lbPending.Remove(p);
+            if (p.Failure == null || p.Cts.IsCancellationRequested) _lbPending.Remove(p);
             RenderLookbookResults();
             UpdateStartButton();
         }
     }
 
-    void ReportShotFailure(ShotAngle angle, Exception ex, string model, LookbookSettings s)
+    /// <summary>The lookbook page has no visible banner, so failures are shown on the card itself.</summary>
+    FailureReport.Report ReportShotFailure(ShotAngle angle, Exception ex, string model, LookbookSettings s)
+        => FailureReport.Build(ex, model, $"{s.AspectRatio} · {s.Resolution}", _proxy.RecentLog);
+
+    async Task ShowFailureDetailAsync(ShotAngle angle, FailureReport.Report rep)
     {
-        var rep = FailureReport.Build(ex, model, $"{s.AspectRatio} · {s.Resolution}", _proxy.RecentLog);
-        ShowBanner(L.F("[{0}] 생성 실패", AngleLabel(angle)), rep.Reason, InfoBarSeverity.Error);
-        var more = new Button { Content = L.T("자세히") };
-        more.Click += async (_, _) =>
+        var dlg = new ContentDialog
         {
-            var dlg = new ContentDialog
-            {
-                Title = L.F("[{0}] 생성 실패", AngleLabel(angle)), XamlRoot = Content.XamlRoot, CloseButtonText = L.T("닫기"), PrimaryButtonText = L.T("오류 정보 복사"),
-                Content = new ScrollViewer { MaxHeight = 480, Content = new TextBlock { Text = rep.Reason + "\n\n" + rep.Detail, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), FontSize = 12 } },
-            };
-            if (await dlg.ShowAsync() == ContentDialogResult.Primary) SetClipboardText(rep.Reason + Environment.NewLine + Environment.NewLine + rep.Detail);
+            Title = L.F("[{0}] 생성 실패", AngleLabel(angle)), XamlRoot = Content.XamlRoot, CloseButtonText = L.T("닫기"), PrimaryButtonText = L.T("오류 정보 복사"),
+            Content = new ScrollViewer { MaxHeight = 480, Content = new TextBlock { Text = rep.Reason + Environment.NewLine + Environment.NewLine + rep.Detail, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), FontSize = 12 } },
         };
-        Banner.ActionButton = more;
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary) SetClipboardText(rep.Reason + Environment.NewLine + Environment.NewLine + rep.Detail);
+    }
+
+    /// <summary>Red box with the failure reason and a Details button.</summary>
+    FrameworkElement FailureBox(ShotAngle angle, FailureReport.Report rep, params Button[] extra)
+    {
+        var red = Windows.UI.Color.FromArgb(255, 0xE5, 0x48, 0x4D);
+        var sp = new StackPanel { Spacing = 8, Padding = new Thickness(12), VerticalAlignment = VerticalAlignment.Center };
+        sp.Children.Add(new FontIcon { Glyph = "", FontSize = 22, Foreground = new SolidColorBrush(red), HorizontalAlignment = HorizontalAlignment.Center });
+        sp.Children.Add(new TextBlock { Text = L.T("생성 실패"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(red), HorizontalAlignment = HorizontalAlignment.Center });
+        sp.Children.Add(new TextBlock { Text = rep.Reason, TextWrapping = TextWrapping.Wrap, FontSize = 12, TextAlignment = TextAlignment.Center, MaxLines = 6, TextTrimming = TextTrimming.CharacterEllipsis });
+        var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, HorizontalAlignment = HorizontalAlignment.Center };
+        btns.Children.Add(MiniButton(L.T("자세히"), async () => await ShowFailureDetailAsync(angle, rep)));
+        foreach (var b in extra) btns.Children.Add(b);
+        sp.Children.Add(btns);
+        return sp;
     }
 
     async Task RegenerateAsync(LookbookResult r)
     {
         if (_lbBusy.Contains(r.Id) || _lbService == null) return;
         var seed = _lbCardSeeds.TryGetValue(r.Id, out var cs) ? cs : Random.Shared.Next(1, 1_000_000);
-        _lbBusy.Add(r.Id); r.Confirmed = false; RenderLookbookResults();
+        _lbBusy.Add(r.Id); _lbCardErrors.Remove(r.Id); r.Confirmed = false; RenderLookbookResults();
         try
         {
             var tmp = new LookbookResult { Id = r.Id, Angle = r.Angle, Seed = seed, Snapshot = r.Snapshot, Inputs = r.Inputs };
@@ -673,7 +699,7 @@ public sealed partial class MainWindow
             _lbCardSeeds[r.Id] = seed;
             SaveLookbookSoon();
         }
-        catch (Exception ex) { ReportShotFailure(r.Angle, ex, r.Snapshot.Model, r.Snapshot); }
+        catch (Exception ex) { _lbCardErrors[r.Id] = ReportShotFailure(r.Angle, ex, r.Snapshot.Model, r.Snapshot); }
         finally { _lbBusy.Remove(r.Id); RenderLookbookResults(); }
     }
 
@@ -685,7 +711,7 @@ public sealed partial class MainWindow
             ShowBanner(L.T("수정 내용을 입력하세요"), L.T("카드 아래 입력칸에 바꿀 내용을 적은 뒤 '수정'을 누르세요."), InfoBarSeverity.Informational);
             return;
         }
-        _lbBusy.Add(r.Id); r.Confirmed = false; RenderLookbookResults();
+        _lbBusy.Add(r.Id); _lbCardErrors.Remove(r.Id); r.Confirmed = false; RenderLookbookResults();
         try
         {
             var body = await Task.Run(() => LookbookService.BuildEditRequest(r.ImagePath, text, r.Snapshot, r.Seed));
@@ -693,7 +719,7 @@ public sealed partial class MainWindow
             _lbEditPrompts[r.Id] = "";
             SaveLookbookSoon();
         }
-        catch (Exception ex) { ReportShotFailure(r.Angle, ex, r.Snapshot.Model, r.Snapshot); }
+        catch (Exception ex) { _lbCardErrors[r.Id] = ReportShotFailure(r.Angle, ex, r.Snapshot.Model, r.Snapshot); }
         finally { _lbBusy.Remove(r.Id); RenderLookbookResults(); }
     }
 
@@ -757,9 +783,14 @@ public sealed partial class MainWindow
     {
         var head = new Grid();
         head.Children.Add(new TextBlock { Text = AngleLabel(p.Angle), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
-        var cancel = MiniButton(L.T("✕ 취소"), () => { p.Cts.Cancel(); _lbPending.Remove(p); RenderLookbookResults(); UpdateStartButton(); });
+        var cancel = MiniButton(p.Failure != null ? "✕" : L.T("✕ 취소"), () => { p.Cts.Cancel(); _lbPending.Remove(p); RenderLookbookResults(); UpdateStartButton(); }, p.Failure != null ? L.T("닫기") : null);
         cancel.HorizontalAlignment = HorizontalAlignment.Right;
         head.Children.Add(cancel);
+        if (p.Failure is { } fail)
+        {
+            var retry = MiniButton(L.T("다시 시도"), async () => { if (p.Retry is { } run) { p.Failure = null; RenderLookbookResults(); await run(); } });
+            return CardShell(head, new Grid { Children = { FailureBox(p.Angle, fail, retry) } }, null, false);
+        }
         var center = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         center.Children.Add(new ProgressRing { IsActive = true, Width = 34, Height = 34 });
         center.Children.Add(new TextBlock { Text = L.T("생성 중…"), HorizontalAlignment = HorizontalAlignment.Center, Style = Res("SubText") });
@@ -797,6 +828,12 @@ public sealed partial class MainWindow
             c.Children.Add(new ProgressRing { IsActive = true, Width = 30, Height = 30 });
             c.Children.Add(new TextBlock { Text = L.T("수정·재생성 중…"), Style = Res("SubText"), HorizontalAlignment = HorizontalAlignment.Center });
             img.Children.Add(c);
+        }
+        else if (_lbCardErrors.TryGetValue(r.Id, out var err))
+        {
+            image.Opacity = 0.25;
+            var close = MiniButton(L.T("닫기"), () => { _lbCardErrors.Remove(r.Id); RenderLookbookResults(); });
+            img.Children.Add(FailureBox(r.Angle, err, close));
         }
 
         var foot = new StackPanel { Spacing = 6, IsHitTestVisible = !busy, Opacity = busy ? 0.5 : 1 };
