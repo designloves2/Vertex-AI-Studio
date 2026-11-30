@@ -1846,6 +1846,7 @@ async function generateImages({ model, prompt, n = 1, size, aspectRatio, inputIm
     const images = [];
     let text = '';
     let thoughts = '';
+    let noImageReason = null;
     for (let i = 0; i < count; i++) {
         // Image generation on Vertex occasionally stalls or returns 429/5xx: retry once.
         let statusCode, data;
@@ -1880,7 +1881,12 @@ async function generateImages({ model, prompt, n = 1, size, aspectRatio, inputIm
             break;
         }
         if (statusCode !== 200) throw Object.assign(new Error(data?.error?.message || `Gemini image HTTP ${statusCode}`), { statusCode });
-        for (const p of (data.candidates?.[0]?.content?.parts || [])) {
+        // Why a candidate has no image (IMAGE_SAFETY, PROHIBITED_CONTENT, ...): kept for the error.
+        // [Vertex AI Studio embedded copy] — also proposed upstream.
+        const cand = data.candidates?.[0];
+        if (cand?.finishReason && cand.finishReason !== 'STOP') noImageReason = { reason: cand.finishReason, message: cand.finishMessage || '' };
+        if (data.promptFeedback?.blockReason) noImageReason = { reason: data.promptFeedback.blockReason, message: data.promptFeedback.blockReasonMessage || '' };
+        for (const p of (cand?.content?.parts || [])) {
             // With includeThoughts the model can also return draft images from its
             // thinking (thought: true); only the final images are results.
             if (p.inlineData?.data && p.thought) continue;
@@ -1896,7 +1902,12 @@ async function generateImages({ model, prompt, n = 1, size, aspectRatio, inputIm
         }
     }
     if (dropped.length) console.log(`[IMAGES] Options not applied for ${model}: ${dropped.join(', ')}`);
-    if (!images.length) throw Object.assign(new Error(text || 'Model returned no image.'), { statusCode: 400 });
+    if (!images.length) {
+        const why = noImageReason ? `${noImageReason.reason}${noImageReason.message ? ': ' + noImageReason.message : ''}` : '';
+        if (why) console.log(`[IMAGES] No image from ${model} — ${why}`);
+        const msg = [why, text].filter(Boolean).join(' · ') || 'Model returned no image.';
+        throw Object.assign(new Error(msg), { statusCode: 400, finishReason: noImageReason?.reason });
+    }
     return { images, text, thoughts, dropped };
 }
 

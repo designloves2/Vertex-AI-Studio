@@ -22,14 +22,18 @@ public static class Program
     {
         VelopackApp.Build().Run();
 
-        _instance = new Mutex(true, MutexName, out var first);
+        // A separate data folder (VAS_DATA_DIR) is a separate profile with its own single-instance lock.
+        var profile = Environment.GetEnvironmentVariable("VAS_DATA_DIR") is { Length: > 0 } dir
+            ? "." + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(dir.ToLowerInvariant())))[..8]
+            : "";
+        _instance = new Mutex(true, MutexName + profile, out var first);
         if (!first)
         {
             // Already running: ask that instance to come to the front, then leave.
-            try { using var ev = EventWaitHandle.OpenExisting(ShowEventName); ev.Set(); } catch { }
+            try { using var ev = EventWaitHandle.OpenExisting(ShowEventName + profile); ev.Set(); } catch { }
             return;
         }
-        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName + profile);
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(p =>

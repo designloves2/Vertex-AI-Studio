@@ -182,6 +182,7 @@ public class ModelCatalogTests
     public void LabelShowsFriendlyNameAndId(string id, string expected) => Assert.Equal(expected, ModelCatalog.Label(id));
 }
 
+[Collection("Localization")]
 public class LocalizationTests
 {
     static string SrcDir()
@@ -217,5 +218,35 @@ public class LocalizationTests
         L.Init("ko");
         Assert.Equal("새 대화", L.T("새 대화"));
         L.Init("system");
+    }
+}
+
+[Collection("Localization")]
+public class FailureReportTests
+{
+    static FailureReport.Report R(Exception e) { L.Init("ko"); return FailureReport.Build(e, "m", "1:1 · 1K · png", new[] { "[IMAGES] Gemini image HTTP 400" }); }
+
+    [Fact]
+    public void SafetyBlockIsNamed() =>
+        Assert.StartsWith("안전 정책으로 차단", R(new ProxyException("Image blocked by IMAGE_SAFETY", 400)).Reason);
+
+    [Fact]
+    public void ModelRefusalTextIsShown() =>
+        Assert.Contains("그 요청은 도와드릴 수 없습니다", R(new ProxyException("그 요청은 도와드릴 수 없습니다", 400)).Reason);
+
+    [Fact]
+    public void ProxyDownAndQuotaAreExplained()
+    {
+        Assert.Contains("내장 프록시", R(new ProxyException("refused", 0, proxyDown: true)).Reason);
+        Assert.Contains("429", R(new ProxyException("Resource exhausted", 429)).Reason);
+    }
+
+    [Fact]
+    public void DetailCarriesStatusRawBodyAndProxyLog()
+    {
+        var d = R(new ProxyException("bad", 400) { RawBody = "{\"error\":{\"message\":\"bad\",\"code\":400}}" }).Detail;
+        Assert.Contains("HTTP 400", d);
+        Assert.Contains("\"code\":400", d);
+        Assert.Contains("[IMAGES] Gemini image HTTP 400", d);
     }
 }

@@ -36,6 +36,7 @@ public sealed partial class MainWindow : Window
         _client = new ProxyClient(_s.EffectiveProxyUrl, _s.TimeoutSeconds);
         _svc = new StudioService(_store, () => _s, () => _client);
         StudioService.Converter = ImageUtil.Convert;
+        _svc.ProxyLog = () => _proxy.RecentLog;
         try { _store.PurgeTrash(); } catch { }
 
         SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
@@ -198,7 +199,8 @@ public sealed partial class MainWindow : Window
             {
                 var img = await _client.ListModelsAsync("image");
                 var chat = await _client.ListModelsAsync("chat");
-                _imageModels = img.Select(m => m.Id).ToList();
+                // Imagen is single-shot (no chat editing / reference images) and not callable in most projects: hide it.
+                _imageModels = img.Select(m => m.Id).Where(id => !ModelCatalog.IsImagen(id)).ToList();
                 _chatModels = chat.Select(m => m.Id).ToList();
                 FillModelCombos();
             }

@@ -219,11 +219,36 @@ public sealed partial class MainWindow
                 Severity = m.Status == MessageStatus.Error ? InfoBarSeverity.Error : InfoBarSeverity.Informational,
                 Title = m.Status == MessageStatus.Error ? L.T("생성 실패") : L.T("취소됨"),
                 Message = m.Error ?? "",
+                MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left,
             };
             var retry = new Button { Content = L.T("↻ 다시 시도") };
             retry.Click += async (_, _) => await RetryAsync(m);
             bar.ActionButton = retry;
             stack.Children.Add(bar);
+            if (!string.IsNullOrWhiteSpace(m.ErrorDetail))
+            {
+                // Selectable multi-line text in a scroller (a read-only TextBox showed only the first line).
+                var detail = new ScrollViewer
+                {
+                    MaxHeight = 280, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    Content = new TextBlock
+                    {
+                        Text = m.ErrorDetail.Replace(Environment.NewLine, ((char)10).ToString()), IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap,
+                        FontFamily = new FontFamily("Consolas"), FontSize = 12,
+                    },
+                };
+                var copy = new Button { Content = L.T("오류 정보 복사"), Margin = new Thickness(0, 6, 0, 0) };
+                copy.Click += (_, _) => SetClipboardText(m.Error + Environment.NewLine + Environment.NewLine + m.ErrorDetail);
+                var body = new StackPanel();
+                body.Children.Add(detail);
+                body.Children.Add(copy);
+                stack.Children.Add(new Expander
+                {
+                    Header = L.T("자세히 (상태 코드 · 서버 메시지 · 프록시 로그)"), Content = body,
+                    HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    MaxWidth = 820, MinWidth = 420,
+                });
+            }
             return stack;
         }
 
@@ -635,6 +660,7 @@ public sealed partial class MainWindow
         if (user?.Role != Roles.User) return;
         failed.Status = MessageStatus.Pending;
         failed.Error = null;
+        failed.ErrorDetail = null;
         failed.Model = _s.Generation.Model;
         failed.SettingsLabel = ImageRequest.Label(_s.Generation);
         await RunTurnAsync(user, failed, bypassCache: true);

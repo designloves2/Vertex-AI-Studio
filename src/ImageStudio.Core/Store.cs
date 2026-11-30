@@ -14,6 +14,8 @@ public sealed class AppPaths
 
     public AppPaths(string? root = null)
     {
+        // VAS_DATA_DIR: separate data folder (tests / a second profile); default %LOCALAPPDATA%\VertexAIStudio.
+        root ??= Environment.GetEnvironmentVariable("VAS_DATA_DIR") is { Length: > 0 } custom ? custom : null;
         Root = root ?? System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VertexAIStudio");
         Directory.CreateDirectory(Root);
@@ -51,6 +53,7 @@ public sealed class Store : IDisposable
             CREATE TABLE IF NOT EXISTS response_cache(key TEXT PRIMARY KEY, message_id TEXT, created_at INTEGER);
             """);
         try { Exec("ALTER TABLE messages ADD COLUMN notes TEXT"); } catch (SqliteException) { /* already there */ }
+        try { Exec("ALTER TABLE messages ADD COLUMN error_detail TEXT"); } catch (SqliteException) { }
     }
 
     public void Dispose() => _db.Dispose();
@@ -128,13 +131,13 @@ public sealed class Store : IDisposable
     {
         using var tx = _db.BeginTransaction();
         Exec("""
-            INSERT INTO messages(id,conversation_id,seq,role,text,enhanced,model,status,error,created_at,duration_ms,thoughts,continue_from,settings_label,notes)
-            VALUES($id,$c,$s,$r,$t,$e,$m,$st,$er,$ca,$du,$th,$cf,$sl,$no)
+            INSERT INTO messages(id,conversation_id,seq,role,text,enhanced,model,status,error,created_at,duration_ms,thoughts,continue_from,settings_label,notes,error_detail)
+            VALUES($id,$c,$s,$r,$t,$e,$m,$st,$er,$ca,$du,$th,$cf,$sl,$no,$ed)
             ON CONFLICT(id) DO UPDATE SET text=$t, enhanced=$e, model=$m, status=$st, error=$er,
-              duration_ms=$du, thoughts=$th, continue_from=$cf, settings_label=$sl, notes=$no
+              duration_ms=$du, thoughts=$th, continue_from=$cf, settings_label=$sl, notes=$no, error_detail=$ed
             """, ("$id", m.Id), ("$c", m.ConversationId), ("$s", m.Seq), ("$r", m.Role), ("$t", m.Text),
             ("$e", m.Enhanced), ("$m", m.Model), ("$st", m.Status), ("$er", m.Error), ("$ca", m.CreatedAt),
-            ("$du", m.DurationMs), ("$th", m.Thoughts), ("$cf", m.ContinueFromImageId), ("$sl", m.SettingsLabel), ("$no", m.Notes));
+            ("$du", m.DurationMs), ("$th", m.Thoughts), ("$cf", m.ContinueFromImageId), ("$sl", m.SettingsLabel), ("$no", m.Notes), ("$ed", m.ErrorDetail));
         Exec("DELETE FROM images WHERE message_id=$id", ("$id", m.Id));
         foreach (var i in m.Images)
         {
@@ -156,7 +159,7 @@ public sealed class Store : IDisposable
         var list = new List<Message>();
         var byId = new Dictionary<string, Message>();
         using (var cmd = Cmd("""
-            SELECT id,seq,role,text,enhanced,model,status,error,created_at,duration_ms,thoughts,continue_from,settings_label,notes
+            SELECT id,seq,role,text,enhanced,model,status,error,created_at,duration_ms,thoughts,continue_from,settings_label,notes,error_detail
             FROM messages WHERE conversation_id=$c ORDER BY seq
             """, ("$c", conversationId)))
         using (var r = cmd.ExecuteReader())
@@ -168,7 +171,7 @@ public sealed class Store : IDisposable
                     Text = r.IsDBNull(3) ? "" : r.GetString(3), Enhanced = Str(r, 4), Model = Str(r, 5),
                     Status = r.GetString(6), Error = Str(r, 7), CreatedAt = r.GetInt64(8),
                     DurationMs = r.IsDBNull(9) ? null : r.GetInt64(9), Thoughts = Str(r, 10),
-                    ContinueFromImageId = Str(r, 11), SettingsLabel = Str(r, 12), Notes = Str(r, 13),
+                    ContinueFromImageId = Str(r, 11), SettingsLabel = Str(r, 12), Notes = Str(r, 13), ErrorDetail = Str(r, 14),
                 };
                 list.Add(m);
                 byId[m.Id] = m;

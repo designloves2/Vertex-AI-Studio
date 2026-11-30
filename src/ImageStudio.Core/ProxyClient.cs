@@ -10,6 +10,8 @@ public sealed class ProxyException : Exception
 {
     public int StatusCode { get; }
     public bool ProxyDown { get; }
+    /// <summary>Raw response body from the proxy (for the error details).</summary>
+    public string? RawBody { get; init; }
     public ProxyException(string message, int statusCode = 0, bool proxyDown = false, Exception? inner = null)
         : base(message, inner) { StatusCode = statusCode; ProxyDown = proxyDown; }
 
@@ -135,7 +137,7 @@ public sealed class ProxyClient : IDisposable
         var text = await res.Content.ReadAsStringAsync(ct);
         string msg = text;
         try { msg = (string?)JsonNode.Parse(text)?["error"]?["message"] ?? text; } catch { }
-        throw new ProxyException(string.IsNullOrWhiteSpace(msg) ? res.ReasonPhrase ?? L.T("오류") : msg, (int)res.StatusCode);
+        throw new ProxyException(string.IsNullOrWhiteSpace(msg) ? res.ReasonPhrase ?? L.T("오류") : msg, (int)res.StatusCode) { RawBody = text };
     }
 }
 

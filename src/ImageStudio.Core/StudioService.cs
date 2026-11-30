@@ -24,6 +24,9 @@ public sealed class StudioService
 
     public const string CompactCommand = "/compact";
 
+    /// <summary>Recent embedded-proxy log lines, attached to failure details (set by the app).</summary>
+    public Func<IReadOnlyList<string>>? ProxyLog { get; set; }
+
     // ---------------- context estimate ----------------
 
     /// <summary>Rough token estimate of what the next request would carry (chars/3 for text, per-image cost by size).</summary>
@@ -214,9 +217,12 @@ public sealed class StudioService
         catch (Exception e)
         {
             asst.Status = MessageStatus.Error;
-            asst.Error = e is ProxyException pe ? pe.UserMessage : e.Message;
+            var report = FailureReport.Build(e, gen.Model, ImageRequest.Label(gen), ProxyLog?.Invoke());
+            asst.Error = report.Reason;
+            asst.ErrorDetail = report.Detail;
             asst.DurationMs = sw.ElapsedMilliseconds;
-            _store.SaveMessage(asst);
+            // Saving can itself fail (e.g. a broken DB); the failure must still reach the UI.
+            try { _store.SaveMessage(asst); } catch (Exception saveError) { asst.ErrorDetail += Environment.NewLine + Environment.NewLine + "Save failed: " + saveError.Message; }
             throw;
         }
     }

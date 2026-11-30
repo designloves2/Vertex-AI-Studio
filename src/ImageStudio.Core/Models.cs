@@ -53,6 +53,8 @@ public sealed class Message
     public string? SettingsLabel { get; set; }
     /// <summary>Options the proxy/Vertex did not apply to this result (comma separated).</summary>
     public string? Notes { get; set; }
+    /// <summary>Technical details of a failure (status, server message, settings, proxy log tail).</summary>
+    public string? ErrorDetail { get; set; }
 
     public List<ImageRef> Images { get; set; } = new();
 
