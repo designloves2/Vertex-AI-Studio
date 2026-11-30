@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Lookbook Mode Mockup</title>
+<style>
+:root{
+  --bg:#1c1c1f; --mica:#202024; --panel:#2a2a2e; --panel2:#323237; --line:#3a3a40;
+  --text:#ececf0; --dim:#9a9aa5; --white:#ffffff; --teal:#4fd1c5; --pink:#f472b6; --ok:#6ccb5f; --lime:#84cc16;
+  font-family:"Segoe UI Variable","Segoe UI","Malgun Gothic",sans-serif; font-size:13px;
+}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#45454c transparent}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#45454c;border-radius:4px}
+body{margin:0;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.titlebar{height:40px;display:flex;align-items:center;padding:0 8px;gap:10px;background:var(--mica);border-bottom:1px solid var(--line)}
+.icon{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;color:var(--dim)}
+.title{font-weight:600}.title small{color:var(--dim);font-weight:400;margin-left:6px}
+.modes{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px;margin-left:14px}
+.modes span{padding:4px 14px;border-radius:6px;color:var(--dim);font-size:12px}
+.modes span.on{background:var(--white);color:#000;font-weight:600}
+.spacer{flex:1}
+.status{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.win span{width:40px;display:inline-grid;place-items:center;color:var(--dim)}
+.main{flex:1;display:flex;min-height:0}
+/* sidebar */
+.side{width:480px;background:var(--mica);border-right:1px solid var(--line);display:flex;flex-direction:column;position:relative}
+.side .scroll{flex:1;overflow:auto;padding:12px 14px}
+.grip{position:absolute;right:-3px;top:0;width:6px;height:100%;cursor:col-resize}
+.grip::after{content:"";position:absolute;left:2px;top:50%;height:48px;width:2px;margin-top:-24px;background:var(--line);border-radius:1px}
+.sec{margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.sec-h{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--dim)}
+.sec-h b{color:var(--text)}
+.sec-b{padding:2px 12px 12px}
+.pill{font-size:11px;padding:3px 9px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);color:var(--dim)}
+.group{font-size:11px;font-weight:700;margin:6px 0 5px}
+.cuts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.cut{padding:7px 0;text-align:center;border-radius:7px;background:var(--panel2);border:1px solid var(--line);font-size:12px;color:var(--dim)}
+.cut.on.t{border-color:var(--teal);color:var(--teal);background:rgba(79,209,197,.08)}
+.cut.on.p{border-color:var(--pink);color:var(--pink);background:rgba(244,114,182,.08)}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.slot{aspect-ratio:3/4;border:1px dashed #4a4a52;border-radius:8px;position:relative;display:flex;align-items:flex-end;overflow:hidden;background:#26262a}
+.slot .lb{font-size:10.5px;padding:4px 5px;background:rgba(0,0,0,.55);width:100%;color:#d8d8de}
+.slot .plus{position:absolute;inset:0;display:grid;place-items:center;color:#5a5a63;font-size:20px}
+.slot.has{border-style:solid;border-color:#5a5a63}
+.slot.hl{box-shadow:0 0 0 2px var(--teal) inset}
+.bulk{margin-top:8px;display:flex;gap:6px}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:6px 11px;font:inherit;font-size:12px}
+.btn.w{background:var(--white);color:#000;border-color:#fff;font-weight:600}
+.lab{font-size:12px;color:#cfcfd6;margin:8px 0 5px}
+.ta{background:#26262a;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--dim);font-size:12px;height:108px;min-height:60px;resize:vertical;overflow:auto;position:relative}
+.ta::after{content:"";position:absolute;right:4px;bottom:4px;width:9px;height:9px;border-right:2px solid #6a6a73;border-bottom:2px solid #6a6a73;border-radius:0 0 2px 0}
+.ta-hint{font-size:10.5px;color:#6f6f78;text-align:right;margin-top:3px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0}
+.sel{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 9px;min-width:220px;display:flex;justify-content:space-between}
+.sel::after{content:"▾";color:var(--dim)}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg span{padding:4px 9px;font-size:12px;color:var(--dim);background:var(--panel2);border-right:1px solid var(--line)}
+.seg span:last-child{border:0}.seg span.on{background:#fff;color:#000}
+.sw{width:34px;height:18px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);position:relative}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--dim)}
+.sw.on{background:#fff}.sw.on::after{left:18px;background:#000}
+.seed{display:flex;gap:6px;align-items:center}.seed .num{background:#26262a;border:1px solid var(--line);border-radius:7px;padding:5px 9px;font-family:Consolas;width:110px}
+.studio{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;background:#26262a;margin-top:6px}
+.swatch{width:34px;height:34px;border-radius:6px;background:#dcdcdc;border:1px solid #555}
+.foot{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;align-items:center;background:var(--mica)}
+.start{flex:1;background:#fff;color:#000;border:0;border-radius:9px;padding:11px;font-weight:700;font-size:14px;letter-spacing:.06em}
+/* results */
+.res{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;padding:14px;min-width:0;min-height:0}
+.side{min-height:0}.main{overflow:hidden}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.card.ok{border-color:rgba(108,203,95,.6)}
+.ch{display:flex;align-items:center;justify-content:space-between;padding:6px 9px;background:#202024;border-bottom:1px solid var(--line);font-size:11px}
+.ch .ang{font-weight:700}.ch .sd{color:var(--dim);font-family:Consolas;margin-left:6px}
+.ch .acts{display:flex;gap:4px}
+.mini{font-size:10px;padding:2px 6px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);color:var(--dim)}
+.mini.g{background:#2e5a2a;border-color:#3f7a39;color:#d7f5d3}
+.img{flex:1;min-height:0;display:grid;place-items:center;background:#18181b;position:relative}
+.img .ph{width:62%;height:86%;border-radius:6px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;font-size:12px;letter-spacing:.2em}
+.cf{padding:7px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.cf .r{display:flex;gap:5px}
+.cf .in{flex:1;background:#26262a;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--dim)}
+.cf .b{font-size:11px;padding:5px 9px;border-radius:6px;border:1px solid var(--line);background:var(--panel2)}
+.cf .b.w{background:#fff;color:#000}
+.cf .b.l{background:#4d7c0f;border-color:#65a30d;color:#fff}
+.empty{border:1px dashed #44444b;border-radius:12px;display:grid;place-items:center;color:#55555d;font-size:12px}
+.badge{position:absolute;left:8px;top:8px;font-size:10px;background:rgba(108,203,95,.9);color:#000;padding:2px 6px;border-radius:4px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="titlebar">
+  <div class="icon">⚙</div>
+  <div class="title">Vertex AI Studio <small>Lookbook · V.1.1.0</small></div>
+  <div class="modes"><span>이미지 생성</span><span class="on">룩북 생성</span></div>
+  <div class="spacer"></div>
+  <div class="status"><span class="dot"></span>내장 프록시 127.0.0.1:3001 · global</div>
+  <div class="win"><span>─</span><span>☐</span><span>✕</span></div>
+</div>
+<div class="main">
+  <aside class="side">
+    <div class="scroll">
+      <div class="sec">
+        <div class="sec-h"><b>1. 촬영 컷 선택</b><span class="pill">전체 해제</span></div>
+        <div class="sec-b">
+          <div class="group" style="color:var(--teal)">전신 FULL BODY</div>
+          <div class="cuts"><span class="cut on t">정면</span><span class="cut on t">좌측 45도</span><span class="cut on t">우측 45도</span><span class="cut on t">뒷면</span></div>
+          <div class="group" style="color:var(--pink)">클로즈업 CLOSE-UP</div>
+          <div class="cuts"><span class="cut on p">상반신 정면</span><span class="cut p">상반신 뒷면</span><span class="cut on p">하반신 정면</span><span class="cut p">하반신 뒷면</span></div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><b>2. 에셋 업로드</b><span>▾</span></div>
+        <div class="sec-b">
+          <div class="slots">
+            <div class="slot has hl" style="background:linear-gradient(160deg,#6b5a52,#2f2826)"><span class="lb">1. 모델 얼굴</span></div>
+            <div class="slot"><span class="plus">＋</span><span class="lb">2. 모델 포즈</span></div>
+            <div class="slot has hl" style="background:linear-gradient(160deg,#334155,#1e293b)"><span class="lb">3. 아웃터 (정면)</span></div>
+            <div class="slot has" style="background:linear-gradient(160deg,#334155,#1e293b)"><span class="lb">4. 아웃터 (뒷면)</span></div>
+            <div class="slot has hl" style="background:linear-gradient(160deg,#9fd3d6,#5f9ea0)"><span class="lb">5. 상의 (정면)</span></div>
+            <div class="slot"><span class="plus">＋</span><span class="lb">6. 상의 (뒷면)</span></div>
+            <div class="slot has hl" style="background:linear-gradient(160deg,#9fd3d6,#5f9ea0)"><span class="lb">7. 하의 (정면)</span></div>
+            <div class="slot"><span class="plus">＋</span><span class="lb">8. 하의 (뒷면)</span></div>
+            <div class="slot has" style="background:linear-gradient(160deg,#e5e7eb,#9ca3af)"><span class="lb">9. 신발</span></div>
+            <div class="slot"><span class="plus">＋</span><span class="lb">10. 악세서리 1</span></div>
+            <div class="slot"><span class="plus">＋</span><span class="lb">11. 악세서리 2</span></div>
+            <div class="slot"><span class="plus">＋</span><span class="lb">12. 악세서리 3</span></div>
+          </div>
+          <div class="bulk"><span class="btn">📁 폴더에서 일괄 업로드</span><span class="btn">모두 비우기</span></div>
+          <div class="lab">추가 요청</div>
+          <div class="ta">예) 밝은 미소, 한 손은 주머니에</div>
+          <div class="ta-hint">오른쪽 아래 모서리를 끌어 높이 조절</div>
+          <div class="lab" style="display:flex;justify-content:space-between">프롬프트 메모 (자동 저장)<span style="color:var(--dim)">기본값 · TXT 가져오기 · TXT 내보내기</span></div>
+          <div class="ta">레저 스포츠 브랜드 SS 룩북 · 모델 A …</div>
+          <div class="ta-hint">오른쪽 아래 모서리를 끌어 높이 조절</div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><b>3. 출력 설정</b><span>▾</span></div>
+        <div class="sec-b">
+          <div class="row"><span>모델</span><span class="sel">Nano Banana Pro (gemini-3-pro-image)</span></div>
+          <div class="row"><span>Google 검색</span><span class="sw"></span></div>
+          <div class="row"><span>비율</span><div class="seg"><span>1:1</span><span class="on">2:3</span><span>3:4</span><span>4:5</span><span>9:16</span><span>…</span></div></div>
+          <div class="row"><span>해상도</span><div class="seg"><span>1K</span><span class="on">2K</span><span>4K</span></div></div>
+          <div class="row"><span>동시 생성</span><div class="seg"><span>1</span><span class="on">2</span><span>4</span><span>8</span></div></div>
+          <div class="row"><span>세션 시드</span><div class="seed"><span class="num">482913</span><span class="btn">🎲</span></div></div>
+          <div class="lab">스튜디오 환경</div>
+          <div class="studio"><span class="swatch"></span><div style="flex:1"><div>스튜디오 단색 · #DCDCDC</div><div style="color:var(--dim);font-size:11px">조명: 밝고 선명한 하이키 스튜디오 조명</div></div><span class="btn">변경…</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><button class="start">▶ 촬영 시작 (6컷)</button><span class="btn">설정 불러오기</span><span class="btn">초기화</span></div>
+    <div class="grip"></div>
+  </aside>
+
+  <section class="res">
+    <div class="card ok"><div class="ch"><span><span class="ang">정면</span><span class="sd">SEED 482913</span></span><span class="acts"><span class="mini">JSON</span><span class="mini">✕</span></span></div>
+      <div class="img"><span class="badge">확인 완료</span><div class="ph" style="background:linear-gradient(180deg,#d8d8d8 0,#c9c9c9 100%);"><div style="height:100%;background:radial-gradient(ellipse 22% 9% at 50% 13%,#6b5a52 98%,transparent),linear-gradient(180deg,transparent 20%,#9fd3d6 20%,#9fd3d6 46%,#334155 46%,#334155 52%,#9fd3d6 52%,#9fd3d6 78%,transparent 78%) 50% 0/36% 100% no-repeat"></div></div></div>
+      <div class="cf"><div class="r"><span class="in">수정 내용 입력</span><span class="b w">수정</span><span class="b l">재생성</span></div><div class="r"><span class="in">482913</span><span class="b">🎲</span><span class="b">⬇ 저장</span></div></div></div>
+    <div class="card"><div class="ch"><span><span class="ang">좌측 45도</span><span class="sd">SEED 482913</span></span><span class="acts"><span class="mini g">확인</span><span class="mini">JSON</span><span class="mini">✕</span></span></div>
+      <div class="img"><div class="ph" style="background:linear-gradient(180deg,#d8d8d8,#c9c9c9)"><div style="height:100%;background:radial-gradient(ellipse 20% 9% at 46% 13%,#6b5a52 98%,transparent),linear-gradient(180deg,transparent 20%,#9fd3d6 20%,#9fd3d6 46%,#334155 46%,#334155 52%,#9fd3d6 52%,#9fd3d6 78%,transparent 78%) 46% 0/32% 100% no-repeat"></div></div></div>
+      <div class="cf"><div class="r"><span class="in">수정 내용 입력</span><span class="b w">수정</span><span class="b l">재생성</span></div><div class="r"><span class="in">482913</span><span class="b">🎲</span><span class="b">⬇ 저장</span></div></div></div>
+    <div class="card"><div class="ch"><span class="ang">우측 45도</span><span class="acts"><span class="mini">✕ 취소</span></span></div>
+      <div class="img"><div class="loading">생성 중…<br><span style="font-size:10px;letter-spacing:0;color:#bbb">잠시만 기다려 주세요</span></div></div></div>
+    <div class="card"><div class="ch"><span class="ang">뒷면</span><span class="acts"><span class="mini">대기</span></span></div>
+      <div class="img"><div style="color:#666;font-size:11px;letter-spacing:.2em">대기 중</div></div></div>
+    <div class="card"><div class="ch"><span><span class="ang">상반신 정면</span><span class="sd">SEED 482913</span></span><span class="acts"><span class="mini g">확인</span><span class="mini">JSON</span><span class="mini">✕</span></span></div>
+      <div class="img"><div class="ph" style="width:70%;background:linear-gradient(180deg,#d8d8d8,#c9c9c9)"><div style="height:100%;background:radial-gradient(ellipse 26% 16% at 50% 22%,#6b5a52 98%,transparent),linear-gradient(180deg,transparent 40%,#9fd3d6 40%) 50% 0/64% 100% no-repeat"></div></div></div>
+      <div class="cf"><div class="r"><span class="in">수정 내용 입력</span><span class="b w">수정</span><span class="b l">재생성</span></div><div class="r"><span class="in">482913</span><span class="b">🎲</span><span class="b">⬇ 저장</span></div></div></div>
+    <div class="empty">상반신 뒷면 (선택 안 함)</div>
+    <div class="card"><div class="ch"><span class="ang">하반신 정면</span><span class="acts"><span class="mini">대기</span></span></div>
+      <div class="img"><div style="color:#666;font-size:11px;letter-spacing:.2em">대기 중</div></div></div>
+    <div class="empty">하반신 뒷면 (선택 안 함)</div>
+  </section>
+</div>
+</body>
+</html>

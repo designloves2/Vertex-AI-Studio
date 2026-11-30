@@ -51,6 +51,10 @@ public sealed class AppSettings
     // Embedded proxy (bundled index.js), started with the app.
     public bool UseEmbeddedProxy { get; set; } = true;
     public int ProxyPort { get; set; } = 3001;
+
+    /// <summary>Per-app offset on top of <see cref="ProxyPort"/> (the lookbook edition uses +1 so both apps can run).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public static int PortOffset { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public int EffectiveProxyPort => ProxyPort + PortOffset;
     public string? GcpProjectId { get; set; }
     public string GcpLocation { get; set; } = "global";
     public string ProxyDefaultModel { get; set; } = "gemini-3.7-flash";
@@ -58,7 +62,7 @@ public sealed class AppSettings
     public bool ProxyImportChecked { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public string EffectiveProxyUrl => UseEmbeddedProxy ? $"http://127.0.0.1:{ProxyPort}" : ProxyUrl;
+    public string EffectiveProxyUrl => UseEmbeddedProxy ? $"http://127.0.0.1:{EffectiveProxyPort}" : ProxyUrl;
     public string OutputDirectory { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "VertexAIStudio");
     public int TimeoutSeconds { get; set; } = 300;
@@ -82,6 +86,9 @@ public sealed class AppSettings
 
     /// <summary>"system" (Korean if Windows is Korean, else English), "ko" or "en". Applied at startup.</summary>
     public string Language { get; set; } = "system";
+
+    /// <summary>"image" or "lookbook" (lookbook edition): the mode shown on start.</summary>
+    public string LastMode { get; set; } = "image";
 
     public bool SessionListCollapsed { get; set; }
     public bool SettingsPanelCollapsed { get; set; }

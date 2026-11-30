@@ -11,3 +11,10 @@ candidate's `finishReason` + `finishMessage` (or `promptFeedback.blockReason`), 
 `IMAGE_SAFETY: Unable to show the generated image. The image was filtered out because it violated Google's Responsible AI practices…`.
 Before, the app only received `Model returned no image.` and could not tell the user why.\
 이미지가 없을 때 오류 메시지 앞에 `finishReason`과 `finishMessage`(또는 `promptFeedback.blockReason`)를 붙입니다. 이전에는 앱이 `Model returned no image.`만 받아 이유를 보여 줄 수 없었습니다.
+
+## 2. Seed passthrough / 시드 전달 (2026-11-30)
+
+`buildImageGenerationConfig()`: `vertex.generationConfig.seed` (integer) is copied to the Gemini
+`generationConfig.seed`, and listed in `OPTIONAL_IMAGE_FIELDS` so a model that rejects it still answers.
+The lookbook mode uses it to reproduce and regenerate shots.\
+룩북 모드에서 같은 결과를 다시 만들 수 있도록 `vertex.generationConfig.seed`(정수)를 Gemini `generationConfig.seed`로 넘깁니다. 모델이 거부하면 빼고 다시 요청합니다.

@@ -93,6 +93,11 @@ public sealed class ProxyHost : IDisposable
                 var name = SafeName(other);
                 if (!name.Equals("node", StringComparison.OrdinalIgnoreCase))
                     return L.F("포트 {0}을(를) 다른 프로그램({1}, PID {2})이 쓰고 있습니다. 그 프로그램을 끄거나 설정에서 포트를 바꾸세요.", cfg.Port, name, other.Id);
+                // A proxy whose parent is still running belongs to another live app (e.g. the other edition): leave it.
+                if (ParentProcess(other) is Process parent)
+                    using (parent)
+                        if (!parent.HasExited && SafeName(parent).Equals("VertexAIStudio", StringComparison.OrdinalIgnoreCase))
+                            return L.F("포트 {0}은(는) 실행 중인 다른 Vertex AI Studio 앱(PID {1})의 프록시가 쓰고 있습니다. 설정에서 포트를 바꾸세요.", cfg.Port, parent.Id);
                 Add(L.F("[포트 {0}에 남아 있던 프록시(node, PID {1})를 종료합니다]", cfg.Port, other.Id), false);
                 try { other.Kill(entireProcessTree: true); await other.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); } catch { }
             }
@@ -102,6 +107,23 @@ public sealed class ProxyHost : IDisposable
     }
 
     static string SafeName(Process p) { try { return p.ProcessName; } catch { return "?"; } }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROCESS_BASIC_INFORMATION { public IntPtr Reserved1, PebBaseAddress, Reserved2_0, Reserved2_1, UniqueProcessId, InheritedFromUniqueProcessId; }
+    [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int cls, ref PROCESS_BASIC_INFORMATION pbi, int len, out int ret);
+
+    static Process? ParentProcess(Process p)
+    {
+        try
+        {
+            var pbi = new PROCESS_BASIC_INFORMATION();
+            if (NtQueryInformationProcess(p.Handle, 0, ref pbi, Marshal.SizeOf(pbi), out _) != 0) return null;
+            var parent = Process.GetProcessById(pbi.InheritedFromUniqueProcessId.ToInt32());
+            // PIDs are reused: a parent started after the child is not its parent.
+            return parent.StartTime <= p.StartTime ? parent : null;
+        }
+        catch { return null; }
+    }
 
     /// <summary>Process listening on 127.0.0.1/0.0.0.0/[::]:port (from `netstat -ano`), or null.</summary>
     public static Process? ListeningProcess(int port)

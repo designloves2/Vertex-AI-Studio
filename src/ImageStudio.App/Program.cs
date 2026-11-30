@@ -11,8 +11,8 @@ namespace ImageStudio.App;
 /// </summary>
 public static class Program
 {
-    const string MutexName = @"Local\VertexAIStudio.SingleInstance";
-    const string ShowEventName = @"Local\VertexAIStudio.Show";
+    const string MutexName = @"Local\VertexAIStudio." + AppEdition.TitleSuffix + ".SingleInstance";
+    const string ShowEventName = @"Local\VertexAIStudio." + AppEdition.TitleSuffix + ".Show";
 
     static Mutex? _instance;
     static EventWaitHandle? _showEvent;

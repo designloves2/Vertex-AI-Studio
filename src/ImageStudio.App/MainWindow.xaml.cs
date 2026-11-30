@@ -28,10 +28,12 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _s = AppSettings.Load(_paths.Settings);
+        AppSettings.PortOffset = AppEdition.PortOffset;
         L.Init(_s.Language);
         Localizer.Apply(Content);
         VersionText.Text = "V." + _updater.CurrentVersion;
-        Title = $"Vertex AI Studio Image V.{_updater.CurrentVersion}";
+        Title = $"Vertex AI Studio {AppEdition.TitleSuffix} V.{_updater.CurrentVersion}";
+        EditionText.Text = AppEdition.TitleSuffix;
         _store = new Store(_paths);
         _client = new ProxyClient(_s.EffectiveProxyUrl, _s.TimeoutSeconds);
         _svc = new StudioService(_store, () => _s, () => _client);
@@ -76,6 +78,7 @@ public sealed partial class MainWindow : Window
         _proxyTimer.Tick += async (_, _) => await CheckProxyAsync(false);
         _proxyTimer.Start();
         _ = StartupProxyAsync();
+        InitLookbook();
         if (_s.AutoCheckUpdates) _ = CheckForUpdateAsync(silent: true);
         Program.ListenForShowRequests(() => DispatcherQueue.TryEnqueue(BringToFront));
     }
@@ -167,7 +170,7 @@ public sealed partial class MainWindow : Window
         try { if (Content?.XamlRoot == null) return; } catch { return; }
         var scale = Content.XamlRoot.RasterizationScale;
         var rects = new List<RectInt32>();
-        foreach (FrameworkElement el in new FrameworkElement[] { GearButton, PanelToggleButton })
+        foreach (FrameworkElement el in new FrameworkElement[] { GearButton, PanelToggleButton, ModeImageButton, ModeLookbookButton })
         {
             if (el.ActualWidth <= 0) continue;
             var p = el.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0));

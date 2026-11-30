@@ -22,7 +22,7 @@ public sealed class AppUpdater
         IUpdateSource source = string.IsNullOrWhiteSpace(overrideSource) ? new GithubSource(RepoUrl, null, false)
             : Directory.Exists(overrideSource) ? new SimpleFileSource(new DirectoryInfo(overrideSource))
             : new SimpleWebSource(overrideSource);
-        _mgr = new UpdateManager(source);
+        _mgr = new UpdateManager(source, new UpdateOptions { ExplicitChannel = AppEdition.Channel });
     }
 
     public bool IsInstalled => _mgr.IsInstalled;

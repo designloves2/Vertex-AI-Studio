@@ -1,3 +1,4 @@
+using ImageStudio.Core.Lookbook;
 using System.Text.Json.Nodes;
 using ImageStudio.Core;
 
@@ -248,5 +249,76 @@ public class FailureReportTests
         Assert.Contains("HTTP 400", d);
         Assert.Contains("\"code\":400", d);
         Assert.Contains("[IMAGES] Gemini image HTTP 400", d);
+    }
+}
+
+public class LookbookTests
+{
+    static string Png()
+    {
+        var f = Path.Combine(Path.GetTempPath(), "lb-" + Guid.NewGuid().ToString("N") + ".png");
+        File.WriteAllBytes(f, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="));
+        return f;
+    }
+
+    static List<string> Labels(System.Text.Json.Nodes.JsonObject body) =>
+        body["messages"]!.AsArray().Last()!["content"]!.AsArray()
+            .Select(p => (string?)p!["text"]).Where(t => t != null && t.StartsWith("[INPUT IMAGE:")).Select(t => t!).ToList();
+
+    [Fact]
+    public void FrontShotUsesFrontGarmentsAndKeepsPromptLayout()
+    {
+        var img = Png();
+        var inputs = new Dictionary<InputSlot, string> { [InputSlot.FACE] = img, [InputSlot.TOP_FRONT] = img, [InputSlot.TOP_BACK] = img, [InputSlot.POSE] = img };
+        var filtered = LookbookCatalog.FilterInputs(inputs, ShotAngle.FRONT);
+        Assert.False(filtered.ContainsKey(InputSlot.TOP_BACK));
+        var body = LookbookService.BuildShotRequest(filtered, ShotAngle.FRONT, new LookbookSettings(), isMultiShot: true, seed: 7);
+        Assert.Equal(new[] { "[INPUT IMAGE: 1. 모델 얼굴]", "[INPUT IMAGE: 5. 상의 (정면)]" }, Labels(body));   // pose ignored in multi-shot
+        var msgs = body["messages"]!.AsArray();
+        Assert.Equal("system", (string)msgs[0]!["role"]!);
+        Assert.Contains("PROFESSIONAL LEISURE SPORTS LOOKBOOK", (string)msgs[0]!["content"]!);
+        Assert.Contains("MASTER IDENTITY", (string)msgs[0]!["content"]!);
+        Assert.Equal(7, (long)body["vertex"]!["generationConfig"]!["seed"]!);
+        var prompt = (string)msgs[1]!["content"]!.AsArray().Last()!["text"]!;
+        Assert.Contains("[SHOOT INSTRUCTION]", prompt);
+        Assert.Contains("#dcdcdc", prompt);
+        Assert.Contains("맨발", prompt);   // no shoes → barefoot rule
+    }
+
+    [Fact]
+    public void BackShotWithOuterBackHidesInnerTop()
+    {
+        var img = Png();
+        var inputs = new Dictionary<InputSlot, string> { [InputSlot.FACE] = img, [InputSlot.OUTER_BACK] = img, [InputSlot.TOP_BACK] = img };
+        var body = LookbookService.BuildShotRequest(LookbookCatalog.FilterInputs(inputs, ShotAngle.BACK), ShotAngle.BACK, new LookbookSettings(), false, 1);
+        Assert.Equal(new[] { "[INPUT IMAGE: 1. 모델 얼굴]", "[INPUT IMAGE: 4. 아웃터 (뒷면)]" }, Labels(body));
+    }
+
+    [Fact]
+    public void LegacyModelHasNoSystemInstructionOrImageSize()
+    {
+        var body = LookbookService.BuildShotRequest(new Dictionary<InputSlot, string>(), ShotAngle.FRONT, new LookbookSettings { Model = "gemini-2.5-flash-image" }, false, 1);
+        Assert.Single(body["messages"]!.AsArray());
+        Assert.Null(body["vertex"]!["generationConfig"]!["imageConfig"]!["imageSize"]);
+    }
+
+    [Fact]
+    public void PngMetadataRoundTripsAndFileNamesMapToSlots()
+    {
+        var png = File.ReadAllBytes(Png());
+        var json = "{\"prompt\":\"한글 테스트\",\"seed\":42}";
+        Assert.Equal(json, PngMetadata.Extract(PngMetadata.Inject(png, json)));
+        Assert.Equal(InputSlot.FACE, LookbookCatalog.SlotFromFileName(@"C:\x\1.jpg"));
+        Assert.Equal(InputSlot.ACCESSORY_3, LookbookCatalog.SlotFromFileName("12.png"));
+        Assert.Null(LookbookCatalog.SlotFromFileName("13.png"));
+    }
+
+    [Fact]
+    public void HighlightFollowsSelectedAngles()
+    {
+        var both = new[] { ShotAngle.FRONT, ShotAngle.BACK };
+        Assert.Equal(LookbookCatalog.Highlight.Both, LookbookCatalog.SlotHighlight(InputSlot.FACE, both));
+        Assert.Equal(LookbookCatalog.Highlight.Back, LookbookCatalog.SlotHighlight(InputSlot.TOP_BACK, both));
+        Assert.Equal(LookbookCatalog.Highlight.None, LookbookCatalog.SlotHighlight(InputSlot.TOP_BACK, new[] { ShotAngle.FRONT }));
     }
 }

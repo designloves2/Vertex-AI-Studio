@@ -16,7 +16,7 @@ public sealed partial class MainWindow
     TextBox? _proxyLogBox;
 
     ProxyConfig CurrentProxyConfig() =>
-        new(_s.GcpProjectId ?? "", string.IsNullOrWhiteSpace(_s.GcpLocation) ? "global" : _s.GcpLocation, _s.ProxyDefaultModel, _s.ProxyPort);
+        new(_s.GcpProjectId ?? "", string.IsNullOrWhiteSpace(_s.GcpLocation) ? "global" : _s.GcpLocation, _s.ProxyDefaultModel, _s.EffectiveProxyPort);
 
     // =====================================================================
     // Startup
@@ -265,7 +265,7 @@ public sealed partial class MainWindow
             await _proxy.StopAsync();
             var ok = await StartEmbeddedProxyAsync();
             if (!ok) throw new InvalidOperationException(L.T("내장 프록시가 시작되지 않았습니다. 진행 로그와 설정 › 내장 프록시 로그를 확인하세요."));
-            SetStep(5, StepState.Done, $"127.0.0.1:{_s.ProxyPort}");
+            SetStep(5, StepState.Done, $"127.0.0.1:{_s.EffectiveProxyPort}");
 
             BuildSettingsPage();
             SetupMessageShow(L.T("설정 완료"), permIssue == null ? L.T("이제 이미지를 만들 수 있습니다.") : L.T("권한 문제가 남아 있어 요청이 실패할 수 있습니다. ") + permIssue,

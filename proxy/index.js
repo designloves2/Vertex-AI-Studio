@@ -1769,6 +1769,7 @@ const OPTIONAL_IMAGE_FIELDS = [
     ['generationConfig', 'imageConfig', 'personGeneration'],
     ['generationConfig', 'imageConfig', 'imageSize'],
     ['generationConfig', 'maxOutputTokens'],
+    ['generationConfig', 'seed'],
 ];
 function hasPath(o, path) { return path.reduce((a, k) => (a == null ? a : a[k]), o) !== undefined; }
 function deletePath(o, path) {
@@ -1802,6 +1803,8 @@ function buildImageGenerationConfig(model, ar, vertex) {
     if (Array.isArray(vgc.responseModalities) && vgc.responseModalities.includes('IMAGE')) gc.responseModalities = vgc.responseModalities;
     if (Number(vgc.maxOutputTokens) > 0) gc.maxOutputTokens = Number(vgc.maxOutputTokens);
     if (vgc.mediaResolution) gc.mediaResolution = vgc.mediaResolution;
+    // [Vertex AI Studio embedded copy] seed for reproducible lookbook shots.
+    if (Number.isInteger(vgc.seed)) gc.seed = vgc.seed;
     // thinkingLevel is Gemini 3+ only; older models reject it.
     if (vgc.thinkingConfig && supportsThinkingLevel(model)) gc.thinkingConfig = vgc.thinkingConfig;
     const vic = vgc.imageConfig || {};

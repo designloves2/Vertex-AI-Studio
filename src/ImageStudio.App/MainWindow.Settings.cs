@@ -177,6 +177,7 @@ public sealed partial class MainWindow
         }
         _settingsBuilding = was;
         if (ChipsPanel != null) UpdateChips();   // model dropdown in the top bar
+        if (_lbService != null) BuildLookbookSidebar();   // lookbook model list
     }
 
     void SyncEnhanceCombos()

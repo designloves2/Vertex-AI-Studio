@@ -8,10 +8,23 @@ A Windows app for creating and iteratively editing images in a chat with Google 
 
 ![메인 화면 / Main window](docs/screenshots/maximized.png)
 
+## 두 가지 앱 / Two apps
+
+| 앱 / App | 내용 / Contents | 설치 파일 / Installer |
+|---|---|---|
+| **Vertex AI Studio Lookbook** | 이미지 생성 + 룩북 생성<br>Image generation + lookbook | `VertexAIStudioLookbook-lookbook-Setup.exe` |
+| **Vertex AI Studio** | 이미지 생성 전용<br>Image generation only | `VertexAIStudioApp-win-Setup.exe` |
+
+두 앱은 설치 폴더와 업데이트 채널이 따로이고, 대화 기록과 설정은 함께 씁니다.\
+The two apps have their own install folder and update channel, and share conversations and settings.
+
+두 앱을 동시에 실행할 수 있도록 룩북 앱의 내장 프록시는 설정한 포트 + 1(기본 3002)을 씁니다.\
+So both can run at once, the lookbook app's embedded proxy uses the configured port + 1 (3002 by default).
+
 ## 설치 / Install
 
-1. [최신 릴리즈](https://github.com/designloves2/Vertex-AI-Studio/releases/latest)에서 `VertexAIStudioApp-win-Setup.exe`를 받아 실행합니다.\
-   Download `VertexAIStudioApp-win-Setup.exe` from the [latest release](https://github.com/designloves2/Vertex-AI-Studio/releases/latest) and run it.
+1. [최신 릴리즈](https://github.com/designloves2/Vertex-AI-Studio/releases/latest)에서 쓰려는 앱의 설치 파일(위 표)을 받아 실행합니다.\
+   Download the installer of the app you want (table above) from the [latest release](https://github.com/designloves2/Vertex-AI-Studio/releases/latest) and run it.
    - 코드 서명이 없는 설치 파일이라 SmartScreen 경고가 나오면 **추가 정보 → 실행**을 누릅니다.\
      The installer is not code-signed; if SmartScreen warns, choose **More info → Run anyway**.
    - .NET, Windows App SDK, Node.js 런타임이 함께 들어 있어 따로 설치할 것이 없습니다 (Windows 10 1809 이상 / 11).\
@@ -88,6 +101,24 @@ A Windows app for creating and iteratively editing images in a chat with Google 
 **언어 / Language**
 - Windows 표시 언어가 한국어면 한국어로, 그 밖에는 영어로 표시됩니다.  The UI is shown in Korean when Windows is set to Korean, and in English otherwise.
 - ⚙ 설정 › 앱 › 언어에서 시스템 / 한국어 / English를 직접 고를 수 있습니다(다시 시작 후 적용).  You can pick System / 한국어 / English under ⚙ Settings › App › Language (applies after a restart).
+
+**룩북 생성 모드 / Lookbook mode** (Lookbook 앱 / Lookbook app)
+- AI LOOKBOOK STUDIO v8.0의 화면과 촬영 규칙을 옮겼고, 호출은 내장 프록시와 Google 로그인으로 합니다.\
+  The screens and shoot rules of AI LOOKBOOK STUDIO v8.0 are ported; calls go through the embedded proxy and Google sign-in.
+- 타이틀바의 **이미지 생성 / 룩북 생성**으로 모드를 바꿉니다.\
+  Switch modes with **Image / Lookbook** in the title bar.
+- 촬영 컷 8종(전신 정면·좌45·우45·뒷면, 상반신·하반신 앞/뒤)을 골라 한 번에 촬영하고, 결과는 항상 같은 순서로 놓입니다.\
+  Pick from 8 cuts (full body front/left 45/right 45/back, upper and lower body front/back); results always appear in the same order.
+- 에셋 12칸(얼굴, 포즈, 아웃터·상의·하의 앞/뒤, 신발, 악세서리 1~3)에 끌어다 놓거나, `1.jpg`~`12.jpg` 이름의 파일을 일괄 업로드합니다.\
+  Fill 12 asset slots (face, pose, outer/top/bottom front and back, shoes, accessories 1–3) by drag & drop, or bulk-upload files named `1.jpg`–`12.jpg`.
+- 모델, 비율, 해상도, 동시 생성 수(1/2/4/8), 세션 시드, 스튜디오 단색 또는 배경 이미지, 조명 4종을 설정합니다.\
+  Set the model, ratio, resolution, batch size (1/2/4/8), session seed, solid studio color or background image, and 4 lighting presets.
+- 결과 카드마다 수정, 재생성(시드 지정), 확인 완료, 설정값 JSON 저장, 이미지 저장을 할 수 있습니다.\
+  Each result card offers edit, regenerate (with a seed), approve, save settings as JSON, and save image.
+- 결과 PNG에 설정값이 들어 있어 **설정 불러오기**로 같은 설정을 다시 쓸 수 있습니다(원본 룩북 스튜디오 PNG와 호환).\
+  Result PNGs carry their settings, so **Load settings** can reuse them (compatible with the original Lookbook Studio PNGs).
+- 결과는 `사진\VertexAIStudio\Lookbook\날짜\`에 저장됩니다.\
+  Results are saved to `Pictures\VertexAIStudio\Lookbook\date\`.
 
 **화면 / UI**
 - 왼쪽 대화 목록과 오른쪽 이미지 설정 패널을 각각 접을 수 있고, 상태를 기억합니다.\
